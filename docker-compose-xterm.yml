@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  dunst-xterm:
+    build: .
+    stdin_open: true
+    tty: true
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - $HOME/.Xauthority:/home/dunstuser/.Xauthority:ro
+      # Add your custom volume mappings below
+      # - $HOME/Documents:/home/dunstuser/Documents:rw
+      # - $HOME/Downloads:/home/dunstuser/Downloads:rw
+      # - ./workspace:/home/dunstuser/workspace:rw
+    environment:
+      - DISPLAY=${DISPLAY}
+    security_opt:
+      - apparmor=unconfined
+    command: >
+      bash -c '
+        # Create dbus system directory
+        sudo mkdir -p /run/dbus
+
+        # Start dbus daemon
+        sudo dbus-daemon --system --fork
+
+        # Start a new dbus session inside container
+        eval $$(dbus-launch --sh-syntax)
+        export DBUS_SESSION_BUS_ADDRESS
+
+        # Start dunst in background
+        dunst &
+
+        # Wait a moment for dunst to start
+        sleep 2
+
+        # Launch xterm window that will appear on host
+        xterm -title "Dunst Container - $$(hostname)" \
+              -geometry 100x30+200+200 \
+              -bg black \
+              -fg white \
+              -fa "DejaVu Sans Mono" \
+              -fs 12
+      '

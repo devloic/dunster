@@ -1,0 +1,101 @@
+#!/bin/bash
+
+# Host wrapper script for dunster - runs dunstify inside the dunst container
+
+# Function to check if dunst container is running
+check_dunst_running() {
+    docker ps --format "table {{.Names}}" | grep -q "dunst" 2>/dev/null
+}
+
+# Function to start dunst container in background if not running
+start_dunst_container() {
+    if ! check_dunst_running; then
+        echo "Starting dunst container..." >&2
+
+        # Allow X11 connections
+        xhost +local: 2>/dev/null
+
+        # Start container in background
+        docker run -d --rm \
+            -v /tmp/.X11-unix:/tmp/.X11-unix:rw \
+            -v $HOME/.Xauthority:/home/dunstuser/.Xauthority:ro \
+            -e DISPLAY=$DISPLAY \
+            --security-opt apparmor=unconfined \
+            --name dunst-daemon \
+            dunster_dunst \
+            bash -c '
+                # Create dbus system directory
+                sudo mkdir -p /run/dbus
+
+                # Start dbus daemon
+                sudo dbus-daemon --system --fork
+
+                # Start a new dbus session
+                eval $(dbus-launch --sh-syntax)
+                export DBUS_SESSION_BUS_ADDRESS
+
+                # Start dunst and keep container running
+                dunst
+            ' > /dev/null 2>&1
+
+        # Wait for dunst to start
+        sleep 2
+        echo "Dunst container started." >&2
+    fi
+}
+
+# Function to stop dunst container
+stop_dunst_container() {
+    if check_dunst_running; then
+        echo "Stopping dunst container..." >&2
+        docker stop $(docker ps -q --filter "name=dunst") > /dev/null 2>&1
+        xhost -local: 2>/dev/null
+        echo "Dunst container stopped." >&2
+    fi
+}
+
+# Handle special commands
+case "$1" in
+    --start)
+        start_dunst_container
+        exit 0
+        ;;
+    --stop)
+        stop_dunst_container
+        exit 0
+        ;;
+    --restart)
+        stop_dunst_container
+        start_dunst_container
+        exit 0
+        ;;
+    --status)
+        if check_dunst_running; then
+            echo "Dunst container is running"
+        else
+            echo "Dunst container is not running"
+        fi
+        exit 0
+        ;;
+    --help)
+        echo "Usage: dunster [OPTIONS] SUMMARY [BODY]"
+        echo ""
+        echo "Wrapper script for dunstify running in Docker container"
+        echo ""
+        echo "Special commands:"
+        echo "  --start     Start dunst container"
+        echo "  --stop      Stop dunst container"
+        echo "  --restart   Restart dunst container"
+        echo "  --status    Check container status"
+        echo "  --help      Show this help"
+        echo ""
+        echo "All other arguments are passed to dunstify inside the container"
+        exit 0
+        ;;
+esac
+
+# Start dunst container if not running
+start_dunst_container
+
+# Run dunstify with all passed arguments
+docker exec dunst-daemon dunstify "$@"
