@@ -1,9 +1,12 @@
-FROM ubuntu:22.04
+# Build stage
+FROM ubuntu:22.04 AS builder
 
-# Install dependencies
+# Install build dependencies only
 RUN apt-get update && apt-get install -y \
     git \
     build-essential \
+    pkg-config \
+    make \
     libdbus-1-dev \
     libx11-dev \
     libxinerama-dev \
@@ -14,19 +17,38 @@ RUN apt-get update && apt-get install -y \
     libgtk-3-dev \
     libxdg-basedir-dev \
     libnotify-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Clone and build dunst
+RUN git clone https://github.com/Qingwu-Li/dunst.git /tmp/dunst
+WORKDIR /tmp/dunst
+RUN make && make install DESTDIR=/tmp/dunst-install
+
+# Runtime stage
+FROM ubuntu:22.04
+
+# Install only runtime dependencies
+RUN apt-get update && apt-get install -y \
+    libdbus-1-3 \
+    libx11-6 \
+    libxinerama1 \
+    libxrandr2 \
+    libxss1 \
+    libglib2.0-0 \
+    libpango-1.0-0 \
+    libpangocairo-1.0-0 \
+    libgtk-3-0 \
+    libxdg-basedir1 \
+    libnotify4 \
     libnotify-bin \
-    pkg-config \
-    make \
     xterm \
     sudo \
     dbus \
     dbus-x11 \
     && rm -rf /var/lib/apt/lists/*
 
-# Clone and build dunst from the specified repository
-RUN git clone https://github.com/Qingwu-Li/dunst.git /tmp/dunst
-WORKDIR /tmp/dunst
-RUN make && make install
+# Copy built dunst from builder stage
+COPY --from=builder /tmp/dunst-install/usr/local/ /usr/local/
 
 # Create a non-root user
 RUN useradd -m -s /bin/bash dunstuser

@@ -4,7 +4,7 @@
 
 # Function to check if dunst container is running
 check_dunst_running() {
-    docker ps --format "table {{.Names}}" | grep -q "dunst" 2>/dev/null
+    docker ps --format "{{.Names}}" | grep -q "^dunst-daemon$" 2>/dev/null
 }
 
 # Function to start dunst container in background if not running
@@ -16,7 +16,7 @@ start_dunst_container() {
         xhost +local: 2>/dev/null
 
         # Start container in background
-        docker run -d --rm \
+        CONTAINER_ID=$(docker run -d --rm \
             -v /tmp/.X11-unix:/tmp/.X11-unix:rw \
             -v $HOME/.Xauthority:/home/dunstuser/.Xauthority:ro \
             -e DISPLAY=$DISPLAY \
@@ -36,11 +36,24 @@ start_dunst_container() {
 
                 # Start dunst and keep container running
                 dunst
-            ' > /dev/null 2>&1
+            ' 2>&1)
+
+        if [ $? -ne 0 ]; then
+            echo "Failed to start container: $CONTAINER_ID" >&2
+            return 1
+        fi
 
         # Wait for dunst to start
-        sleep 2
-        echo "Dunst container started." >&2
+        sleep 3
+
+        # Check if container is still running
+        if check_dunst_running; then
+            echo "Dunst container started." >&2
+        else
+            echo "Container failed to start. Checking logs..." >&2
+            docker logs dunst-daemon 2>/dev/null || echo "No logs available"
+            return 1
+        fi
     fi
 }
 
@@ -48,7 +61,7 @@ start_dunst_container() {
 stop_dunst_container() {
     if check_dunst_running; then
         echo "Stopping dunst container..." >&2
-        docker stop $(docker ps -q --filter "name=dunst") > /dev/null 2>&1
+        docker stop dunst-daemon > /dev/null 2>&1
         xhost -local: 2>/dev/null
         echo "Dunst container stopped." >&2
     fi
