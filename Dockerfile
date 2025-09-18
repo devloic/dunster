@@ -22,6 +22,7 @@ RUN apt-get update && apt-get install -y \
 # Clone and build dunst
 RUN git clone https://github.com/Qingwu-Li/dunst.git /tmp/dunst
 WORKDIR /tmp/dunst
+RUN git checkout 896f78805a1ca676911a19276c0d145ce465239b
 RUN make && make install DESTDIR=/tmp/dunst-install
 
 # Runtime stage
