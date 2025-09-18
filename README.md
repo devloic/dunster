@@ -1,111 +1,89 @@
 # Dunster
 
-A containerized dunst notification system that displays desktop notifications on your host machine through Docker and X11 socket sharing.
+A containerized dunst notification system that sends desktop notifications to your host machine through Docker and X11 socket sharing.
 
 ## Overview
 
-Dunster allows you to run the dunst notification daemon inside a Docker container while displaying notifications on your host desktop. This provides isolation and easy management of the notification system without needing to install dunst directly on your host.
+Dunster provides a simple command-line tool to send desktop notifications without installing dunst on your host system. The dunst daemon runs inside a Docker container and displays notifications on your desktop through X11 forwarding.
 
 ## Features
 
-- 🐳 **Containerized dunst** - Run dunst in an isolated Docker environment
-- 🖥️ **Host notifications** - Notifications appear on your host desktop via X11
-- 🚀 **Easy wrapper script** - Send notifications from host using simple commands
-- 🔧 **Flexible configuration** - Easy volume mapping via docker-compose
-- 🧪 **Testing tools** - Scripts for testing and interactive usage
+-  **Simple command**: `dunster "Title" "Message"` 
+-  **Zero host dependencies** - dunst runs entirely in a container
+-  **Native desktop notifications** - appear on your host desktop
 
-## Quick Start
 
-1. **Build the container:**
+## Installation
+
+1. **Clone the repository:**
+   ```bash
+   git clone <repository-url>
+   cd dunster
+   ```
+
+2. **Build the container:**
    ```bash
    docker-compose build
    ```
 
-2. **Test with interactive xterm:**
-   ```bash
-   ./run-xterm.sh
-   # Then inside xterm: dunstify "Hello" "World"
-   ```
-
-3. **Install the wrapper for system-wide usage:**
+3. **Install system-wide (optional):**
    ```bash
    ./install-dunster.sh
-   dunster "Hello" "World!"
    ```
-
-## Project Structure
-
-### Core Files
-
-- **`Dockerfile`** - Container definition with dunst, X11, and D-Bus support
-- **`docker-compose.yml`** - Basic docker-compose configuration for dunst service
-- **`docker-compose-xterm.yml`** - Extended compose file with easy volume mapping for interactive usage
-
-### Execution Scripts
-
-#### Interactive Usage
-- **`run-xterm.sh`** - Launches xterm window from container on host desktop
-- **`run-xterm-compose.sh`** - Uses docker-compose to launch xterm with configurable volume mapping
-
-#### Host Integration
-- **`dunster`** - Host wrapper script for sending notifications (main user interface)
-- **`install-dunster.sh`** - Installs dunster wrapper to `~/.local/bin` for system-wide access
 
 ## Usage
 
-### Basic Notification Sending
+### Send Notifications
 
-**Using the wrapper script (recommended):**
+**Basic notification:**
 ```bash
-# Send simple notification
-./dunster "Title" "Message body"
+./dunster "Hello" "World!"
+```
 
-# Container management
+**Simple message:**
+```bash
+./dunster "Build completed successfully"
+```
+
+**Container management:**
+```bash
 ./dunster --start     # Start dunst container
 ./dunster --stop      # Stop dunst container
-./dunster --status    # Check container status
+./dunster --status    # Check if running
+./dunster --restart   # Restart container
 ./dunster --help      # Show help
 ```
 
-**Direct container usage:**
+### After System Installation
+
+If you ran `./install-dunster.sh`, you can use `dunster` from anywhere:
+
 ```bash
-# Interactive xterm window
+dunster "Deployment finished" "All services are running"
+```
+
+## Additional Tools
+
+### Interactive Terminal
+
+For debugging or manual dunst configuration:
+
+```bash
 ./run-xterm.sh
 ```
 
-### Configuration & Volume Mapping
+This launches an xterm window running inside the container where you can:
+- Run `dunstify` commands manually
+- Configure dunst settings
+- Debug notification issues
 
-Edit `docker-compose-xterm.yml` to add volume mappings:
+### Project Files
 
-```yaml
-volumes:
-  - /tmp/.X11-unix:/tmp/.X11-unix:rw
-  - $HOME/.Xauthority:/home/dunstuser/.Xauthority:ro
-  # Add your custom mappings:
-  - $HOME/Documents:/home/dunstuser/Documents:rw
-  - $HOME/Downloads:/home/dunstuser/Downloads:rw
-```
-
-Then use:
-```bash
-./run-xterm-compose.sh
-```
-
-## Script Reference
-
-### Host Integration Scripts
-
-| Script | Purpose | Usage |
-|--------|---------|-------|
-| `dunster` | Host wrapper (main interface) | `./dunster "Hello" "World"` |
-| `install-dunster.sh` | Install wrapper system-wide | `./install-dunster.sh` |
-
-### Interactive Scripts
-
-| Script | Purpose | Usage |
-|--------|---------|-------|
-| `run-xterm.sh` | Launch xterm window | `./run-xterm.sh` |
-| `run-xterm-compose.sh` | Launch xterm via compose | `./run-xterm-compose.sh` |
+- **`dunster`** - Main command-line tool for sending notifications
+- **`install-dunster.sh`** - System-wide installation script
+- **`run-xterm.sh`** - Interactive terminal for debugging
+- **`Dockerfile`** - Multi-stage container build with minimal runtime image
+- **`docker-compose.yml`** - Container orchestration configuration
 
 ## Requirements
 
@@ -115,27 +93,32 @@ Then use:
 
 ## How It Works
 
-1. **Container Setup**: Builds Ubuntu container with dunst, D-Bus, and X11 dependencies
-2. **X11 Sharing**: Mounts `/tmp/.X11-unix` socket to display notifications on host
-3. **D-Bus Session**: Creates isolated D-Bus session inside container for dunst communication
-4. **AppArmor Bypass**: Uses `--security-opt apparmor=unconfined` to allow D-Bus access
-5. **Notification Flow**: `dunstify` → dunst daemon → X11 → host desktop
+The `dunster` command automatically manages a containerized dunst daemon:
+
+1. **Auto-start**: Detects if dunst container is running, starts it if needed
+2. **X11 forwarding**: Shares `/tmp/.X11-unix` socket for desktop integration
+3. **Isolated environment**: Dunst runs in container with its own D-Bus session
+4. **Notification delivery**: Messages sent to container appear on host desktop
 
 ## Troubleshooting
 
 **No notifications appearing:**
-- Ensure X11 server is running on host
-- Check container logs: `docker logs dunst-daemon`
-- Verify X11 permissions: `xhost +local:`
+```bash
+dunster --status    # Check if container is running
+dunster --restart   # Restart the container
+```
 
-**D-Bus errors:**
-- Container automatically sets up D-Bus session
-- Check if container has `--security-opt apparmor=unconfined`
+**Container won't start:**
+```bash
+docker-compose build    # Rebuild the image
+xhost +local:           # Allow X11 connections
+```
 
-**Permission issues:**
-- Ensure scripts are executable: `chmod +x *.sh`
-- Check volume mount permissions in docker-compose files
+**Permission denied:**
+```bash
+chmod +x dunster install-dunster.sh run-xterm.sh
+```
 
-## License
+## Contributing
 
-This project provides a containerized wrapper for dunst. Please refer to the original [dunst project](https://github.com/Qingwu-Li/dunst) for dunst-specific licensing.
+This project builds dunst from [Qingwu-Li/dunst](https://github.com/Qingwu-Li/dunst). For dunst-specific issues, please refer to the upstream project.
