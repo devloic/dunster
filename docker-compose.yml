@@ -1,13 +1,11 @@
-version: '3.8'
-
 services:
   dunst:
+    image: dunster-dunst
     build: .
     volumes:
       - /tmp/.X11-unix:/tmp/.X11-unix:rw
       - $HOME/.Xauthority:/home/dunstuser/.Xauthority:ro
     environment:
       - DISPLAY=${DISPLAY}
-    network_mode: host
     stdin_open: true
     tty: true

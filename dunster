@@ -22,7 +22,7 @@ start_dunst_container() {
             -e DISPLAY=$DISPLAY \
             --security-opt apparmor=unconfined \
             --name dunst-daemon \
-            dunster_dunst \
+            dunster-dunst \
             bash -c '
                 # Create dbus system directory
                 sudo mkdir -p /run/dbus
